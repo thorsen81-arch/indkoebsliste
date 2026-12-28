@@ -1,13 +1,17 @@
 import os
 import json
 import urllib.request
+from urllib.parse import urlencode
 from urllib.error import HTTPError, URLError
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+PREJ_API_KEY = os.environ.get("PREJ_API_KEY", "")
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     raise RuntimeError("Mangler SUPABASE_URL eller SUPABASE_KEY i miljøvariablerne.")
+if not PREJ_API_KEY:
+    raise RuntimeError("Mangler PREJ_API_KEY i miljøvariablerne.")
 
 HEADERS_SUPABASE = {
     "apikey": SUPABASE_KEY,
@@ -15,38 +19,46 @@ HEADERS_SUPABASE = {
     "Content-Type": "application/json",
 }
 
-def hent_rema_tilbud():
-    """Henter aktuelle tilbud fra REMA 1000's webshop-feed."""
-    url = "https://api.digital.rema1000.dk/api/v3/catalog/store/1/with_extra"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+def hent_rema_tilbud_fra_prej():
+    """Henter aktuelle REMA 1000-tilbud fra Prej.dk API (/v1/offers)."""
+    params = urlencode({"chain": "REMA 1000", "limit": 200})
+    url = f"https://api.prej.dk/v1/offers?{params}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {PREJ_API_KEY}",
+            "X-API-Key": PREJ_API_KEY,
+            "Accept": "application/json",
+            "User-Agent": "Indkoebsapp/1.0",
+        },
+    )
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
+    # Understøt både liste direkte og {"data": [...]} / {"offers": [...]}
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict):
+        items = data.get("data") or data.get("offers") or data.get("items") or []
+    else:
+        items = []
+
     tilbud = []
-    items = data.get("data", []) if isinstance(data, dict) else data
-    if isinstance(items, dict):
-        items = items.get("products", [])
-
     for item in items:
-        prices = item.get("prices", []) or []
-        kampagne = next((p for p in prices if p.get("is_campaign")), None)
-        if not kampagne:
-            continue
-
-        navn = (item.get("name") or "").strip()
-        pris = kampagne.get("price")
-        enhed = (item.get("underline") or "").strip()
-        gyldig_til = kampagne.get("ending_at") or ""
-        kategori = (item.get("department_name") or "").strip()
+        navn = (item.get("name") or item.get("title") or item.get("varenavn") or "").strip()
+        pris = item.get("price") or item.get("offer_price") or item.get("pris")
+        enhed = (item.get("unit") or item.get("size") or item.get("quantity") or item.get("enhed") or "").strip()
+        gyldig_til = item.get("valid_to") or item.get("expires_at") or item.get("gyldig_til") or ""
+        kategori = (item.get("category") or item.get("kategori") or "").strip()
 
         if navn and pris is not None:
             tilbud.append({
                 "varenavn": navn,
                 "pris": float(pris),
-                "enhed": enhed,
+                "enhed": str(enhed) if enhed else None,
                 "butik": "REMA 1000",
                 "gyldig_til": str(gyldig_til)[:10] if gyldig_til else None,
-                "kategori": kategori,
+                "kategori": kategori or None,
             })
 
     return tilbud
@@ -73,8 +85,8 @@ def opdater_supabase(tilbud):
             pass
 
 def main():
-    print("Henter REMA 1000-tilbud...")
-    tilbud = hent_rema_tilbud()
+    print("Henter REMA 1000-tilbud fra Prej.dk...")
+    tilbud = hent_rema_tilbud_fra_prej()
     print(f"Fandt {len(tilbud)} tilbudsvarer.")
     if not tilbud:
         print("Ingen tilbud fundet – afbryder uden at slette eksisterende data.")
