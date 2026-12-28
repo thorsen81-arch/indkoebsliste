@@ -20,14 +20,13 @@ HEADERS_SUPABASE = {
 }
 
 def hent_rema_tilbud_fra_prej():
-    """Henter aktuelle REMA 1000-tilbud fra Prej.dk API (/v1/offers)."""
+    """Henter aktuelle REMA 1000-tilbud fra Prej API (https://api.prej.app/v1/offers)."""
     params = urlencode({"chain": "REMA 1000", "limit": 200})
-    url = f"https://api.prej.dk/v1/offers?{params}"
+    url = f"https://api.prej.app/v1/offers?{params}"
     req = urllib.request.Request(
         url,
         headers={
             "Authorization": f"Bearer {PREJ_API_KEY}",
-            "X-API-Key": PREJ_API_KEY,
             "Accept": "application/json",
             "User-Agent": "Indkoebsapp/1.0",
         },
@@ -85,7 +84,7 @@ def opdater_supabase(tilbud):
             pass
 
 def main():
-    print("Henter REMA 1000-tilbud fra Prej.dk...")
+    print("Henter REMA 1000-tilbud fra Prej API...")
     tilbud = hent_rema_tilbud_fra_prej()
     print(f"Fandt {len(tilbud)} tilbudsvarer.")
     if not tilbud:
