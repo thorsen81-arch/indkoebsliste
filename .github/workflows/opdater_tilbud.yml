@@ -22,4 +22,5 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          PREJ_API_KEY: ${{ secrets.PREJ_API_KEY }}
         run: python hent_tilbud.py
