@@ -20,9 +20,9 @@ HEADERS_SUPABASE = {
 }
 
 def hent_rema_tilbud_fra_prej():
-    """Henter aktuelle REMA 1000-tilbud fra Prej API (https://api.prej.app/v1/offers)."""
-    params = urlencode({"chain": "REMA 1000", "limit": 200})
-    url = f"https://api.prej.app/v1/offers?{params}"
+    """Henter tilbud fra Prej API (https://api.prej.app/v1/offers) og logger strukturen."""
+    # Prøv først uden chain-filter for at se det rå format og kædenavne
+    url = "https://api.prej.app/v1/offers?limit=5"
     req = urllib.request.Request(
         url,
         headers={
@@ -32,9 +32,14 @@ def hent_rema_tilbud_fra_prej():
         },
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+        rå_tekst = resp.read().decode("utf-8")
 
-    # Understøt både liste direkte og {"data": [...]} / {"offers": [...]}
+    print("--- RÅT SVAR FRA PREJ (første 1500 tegn) ---")
+    print(rå_tekst[:1500])
+    print("--- SLUT PÅ RÅT SVAR ---")
+
+    data = json.loads(rå_tekst)
+
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
@@ -62,37 +67,10 @@ def hent_rema_tilbud_fra_prej():
 
     return tilbud
 
-def opdater_supabase(tilbud):
-    # 1. Ryd gamle REMA 1000-tilbud
-    del_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud?butik=eq.REMA%201000"
-    del_req = urllib.request.Request(del_url, headers=HEADERS_SUPABASE, method="DELETE")
-    with urllib.request.urlopen(del_req, timeout=30):
-        pass
-
-    # 2. Indsæt de nye tilbud i batches à 200 rækker
-    post_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud"
-    for i in range(0, len(tilbud), 200):
-        batch = tilbud[i : i + 200]
-        body = json.dumps(batch).encode("utf-8")
-        post_req = urllib.request.Request(
-            post_url,
-            data=body,
-            headers={**HEADERS_SUPABASE, "Prefer": "return=minimal"},
-            method="POST",
-        )
-        with urllib.request.urlopen(post_req, timeout=30):
-            pass
-
 def main():
-    print("Henter REMA 1000-tilbud fra Prej API...")
+    print("Tester format fra Prej API...")
     tilbud = hent_rema_tilbud_fra_prej()
-    print(f"Fandt {len(tilbud)} tilbudsvarer.")
-    if not tilbud:
-        print("Ingen tilbud fundet – afbryder uden at slette eksisterende data.")
-        return
-
-    opdater_supabase(tilbud)
-    print("Supabase-tabellen 'ugens_tilbud' er opdateret!")
+    print(f"Fandt {len(tilbud)} tilbudsvarer i testen.")
 
 if __name__ == "__main__":
     try:
