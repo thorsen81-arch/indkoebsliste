@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>Indkøbsliste</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Indkøbsliste</h1>
+      <span id="status-badge" class="status-badge">Indlæser...</span>
+    </header>
+
+    <section class="search-section">
+      <form id="add-form" class="add-form" autocomplete="off">
+        <input
+          id="vare-input"
+          type="text"
+          placeholder="Tilføj vare (fx mælk, smør, Pepsi)..."
+          enterkeyhint="done"
+        />
+        <button type="submit" class="btn-add">Tilføj</button>
+      </form>
+      <div id="tilbud-forslag" class="forslag-liste hidden"></div>
+    </section>
+
+    <main class="list-section">
+      <div class="list-header">
+        <h2>På listen (<span id="antal-var">0</span>)</h2>
+        <button id="ryd-btn" class="btn-ryd" type="button">Ryd købte</button>
+      </div>
+      <ul id="indkoebsliste" class="indkoebsliste"></ul>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
