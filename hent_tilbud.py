@@ -20,9 +20,9 @@ HEADERS_SUPABASE = {
 }
 
 def hent_rema_tilbud_fra_prej():
-    """Henter tilbud fra Prej API (https://api.prej.app/v1/offers) og logger strukturen."""
-    # Prøv først uden chain-filter for at se det rå format og kædenavne
-    url = "https://api.prej.app/v1/offers?limit=5"
+    """Henter REMA 1000-tilbud fra Prej API (https://api.prej.app/v1/offers)."""
+    params = urlencode({"chain": "rema1000", "limit": 200})
+    url = f"https://api.prej.app/v1/offers?{params}"
     req = urllib.request.Request(
         url,
         headers={
@@ -32,34 +32,23 @@ def hent_rema_tilbud_fra_prej():
         },
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
-        rå_tekst = resp.read().decode("utf-8")
+        data = json.loads(resp.read().decode("utf-8"))
 
-    print("--- RÅT SVAR FRA PREJ (første 1500 tegn) ---")
-    print(rå_tekst[:1500])
-    print("--- SLUT PÅ RÅT SVAR ---")
-
-    data = json.loads(rå_tekst)
-
-    if isinstance(data, list):
-        items = data
-    elif isinstance(data, dict):
-        items = data.get("data") or data.get("offers") or data.get("items") or []
-    else:
-        items = []
+    items = data.get("offers", []) if isinstance(data, dict) else []
 
     tilbud = []
     for item in items:
-        navn = (item.get("name") or item.get("title") or item.get("varenavn") or "").strip()
-        pris = item.get("price") or item.get("offer_price") or item.get("pris")
-        enhed = (item.get("unit") or item.get("size") or item.get("quantity") or item.get("enhed") or "").strip()
-        gyldig_til = item.get("valid_to") or item.get("expires_at") or item.get("gyldig_til") or ""
-        kategori = (item.get("category") or item.get("kategori") or "").strip()
+        navn = (item.get("name") or "").strip()
+        pris_oere = item.get("price")
+        enhed = (item.get("quantity_label") or "").strip()
+        gyldig_til = item.get("offer_ends") or ""
+        kategori = (item.get("brand") or "").strip()
 
-        if navn and pris is not None:
+        if navn and pris_oere is not None:
             tilbud.append({
                 "varenavn": navn,
-                "pris": float(pris),
-                "enhed": str(enhed) if enhed else None,
+                "pris": round(float(pris_oere) / 100, 2),
+                "enhed": enhed or None,
                 "butik": "REMA 1000",
                 "gyldig_til": str(gyldig_til)[:10] if gyldig_til else None,
                 "kategori": kategori or None,
@@ -67,10 +56,37 @@ def hent_rema_tilbud_fra_prej():
 
     return tilbud
 
+def opdater_supabase(tilbud):
+    # 1. Ryd gamle REMA 1000-tilbud
+    del_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud?butik=eq.REMA%201000"
+    del_req = urllib.request.Request(del_url, headers=HEADERS_SUPABASE, method="DELETE")
+    with urllib.request.urlopen(del_req, timeout=30):
+        pass
+
+    # 2. Indsæt de nye tilbud i batches à 200 rækker
+    post_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud"
+    for i in range(0, len(tilbud), 200):
+        batch = tilbud[i : i + 200]
+        body = json.dumps(batch).encode("utf-8")
+        post_req = urllib.request.Request(
+            post_url,
+            data=body,
+            headers={**HEADERS_SUPABASE, "Prefer": "return=minimal"},
+            method="POST",
+        )
+        with urllib.request.urlopen(post_req, timeout=30):
+            pass
+
 def main():
-    print("Tester format fra Prej API...")
+    print("Henter REMA 1000-tilbud fra Prej API...")
     tilbud = hent_rema_tilbud_fra_prej()
-    print(f"Fandt {len(tilbud)} tilbudsvarer i testen.")
+    print(f"Fandt {len(tilbud)} tilbudsvarer.")
+    if not tilbud:
+        print("Ingen tilbud fundet – afbryder uden at slette eksisterende data.")
+        return
+
+    opdater_supabase(tilbud)
+    print("Supabase-tabellen 'ugens_tilbud' er opdateret!")
 
 if __name__ == "__main__":
     try:
