@@ -1,4 +1,4 @@
-// Indsæt dine egne Supabase-nøgler herunder (fra din nuværende app.js):
+// Dine Supabase-nøgler
 const SUPABASE_URL = "https://fgbxdivotvzyexduslpg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_a38oSSu93mJtZPr6r8GG3g_dULEkptE";
 
@@ -7,10 +7,12 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let alleTilbud = [];
 let indkoebsliste = [];
 
+// Matcher de præcise id'er fra din index.html
+const formEl = document.getElementById("add-form");
 const inputEl = document.getElementById("vare-input");
-const tilfoejBtn = document.getElementById("tilfoej-btn");
-const forslagEl = document.getElementById("forslag-liste");
+const forslagEl = document.getElementById("tilbud-forslag");
 const listeEl = document.getElementById("indkoebsliste");
+const antalVarEl = document.getElementById("antal-var");
 const rydBtn = document.getElementById("ryd-btn");
 const statusBadge = document.getElementById("status-badge");
 
@@ -29,6 +31,9 @@ async function hentTilbud() {
     if (statusBadge) {
       statusBadge.textContent = `${data.length} tilbud`;
     }
+  } else if (statusBadge) {
+    statusBadge.textContent = "Fejl";
+    console.error("Fejl ved hentning af tilbud:", error);
   }
 }
 
@@ -47,6 +52,9 @@ async function hentListe() {
 
 function tegnListe() {
   listeEl.innerHTML = "";
+  if (antalVarEl) {
+    antalVarEl.textContent = indkoebsliste.length;
+  }
 
   if (indkoebsliste.length === 0) {
     listeEl.innerHTML = `<li class="tom-tekst">Din indkøbsliste er tom.</li>`;
@@ -96,7 +104,7 @@ function visTilbudForslag(soeg) {
   forslagEl.innerHTML = "";
 
   if (tekst.length < 2) {
-    forslagEl.style.display = "none";
+    forslagEl.classList.add("hidden");
     return;
   }
 
@@ -105,11 +113,11 @@ function visTilbudForslag(soeg) {
     .slice(0, 8);
 
   if (matches.length === 0) {
-    forslagEl.style.display = "none";
+    forslagEl.classList.add("hidden");
     return;
   }
 
-  forslagEl.style.display = "block";
+  forslagEl.classList.remove("hidden");
 
   for (const t of matches) {
     const div = document.createElement("div");
@@ -139,7 +147,7 @@ function visTilbudForslag(soeg) {
         enhed: t.enhed,
       });
       inputEl.value = "";
-      forslagEl.style.display = "none";
+      forslagEl.classList.add("hidden");
     });
 
     forslagEl.appendChild(div);
@@ -155,7 +163,7 @@ async function tilfoejFritekst() {
   if (!navn) return;
   await tilfoejVare({ varenavn: navn, er_tilbud: false });
   inputEl.value = "";
-  forslagEl.style.display = "none";
+  forslagEl.classList.add("hidden");
 }
 
 async function toggleKoebt(id, koebt) {
@@ -175,12 +183,18 @@ function escapeHtml(str) {
     .replace(/'/g, "&#039;");
 }
 
-inputEl.addEventListener("input", () => visTilbudForslag(inputEl.value));
-tilfoejBtn.addEventListener("click", tilfoejFritekst);
-inputEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") tilfoejFritekst();
-});
-rydBtn.addEventListener("click", rydKoebte);
+if (inputEl) {
+  inputEl.addEventListener("input", () => visTilbudForslag(inputEl.value));
+}
+if (formEl) {
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    tilfoejFritekst();
+  });
+}
+if (rydBtn) {
+  rydBtn.addEventListener("click", rydKoebte);
+}
 
 // Live-synkronisering mellem telefoner
 supabaseClient
