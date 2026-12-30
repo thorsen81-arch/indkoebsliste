@@ -54,6 +54,7 @@ def hent_tilbud_for_kaede(chain_slug, butik_navn, limit=100, max_pages=10):
         for item in items:
             navn = (item.get("name") or "").strip()
             pris_oere = item.get("price")
+            foer_pris_oere = item.get("normal_price")
             enhed = (item.get("quantity_label") or "").strip()
             gyldig_til = item.get("offer_ends") or ""
             kategori = (item.get("brand") or "").strip()
@@ -62,6 +63,7 @@ def hent_tilbud_for_kaede(chain_slug, butik_navn, limit=100, max_pages=10):
                 alle_tilbud.append({
                     "varenavn": navn,
                     "pris": round(float(pris_oere) / 100, 2),
+                    "foer_pris": round(float(foer_pris_oere) / 100, 2) if foer_pris_oere is not None else None,
                     "enhed": enhed or None,
                     "butik": butik_navn,
                     "gyldig_til": str(gyldig_til)[:10] if gyldig_til else None,
