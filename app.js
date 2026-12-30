@@ -1,42 +1,39 @@
-// Indsæt din egen Project URL og Publishable key fra Supabase:
+// Indsæt dine egne Supabase-nøgler herunder (fra din nuværende app.js):
 const SUPABASE_URL = "https://fgbxdivotvzyexduslpg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_a38oSSu93mJtZPr6r8GG3g_dULEkptE";
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-const vareInput = document.getElementById("vare-input");
-const addForm = document.getElementById("add-form");
-const forslagEl = document.getElementById("tilbud-forslag");
-const listeEl = document.getElementById("indkoebsliste");
-const rydBtn = document.getElementById("ryd-btn");
-const antalEl = document.getElementById("antal-var");
-const statusBadge = document.getElementById("status-badge");
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let alleTilbud = [];
 let indkoebsliste = [];
 
+const inputEl = document.getElementById("vare-input");
+const tilfoejBtn = document.getElementById("tilfoej-btn");
+const forslagEl = document.getElementById("forslag-liste");
+const listeEl = document.getElementById("indkoebsliste");
+const rydBtn = document.getElementById("ryd-btn");
+const statusBadge = document.getElementById("status-badge");
+
 function formatPris(pris) {
-  if (pris === null || pris === undefined) return "";
   return Number(pris).toFixed(2).replace(".", ",") + " kr.";
 }
 
 async function hentTilbud() {
-  const { data, error } = await sb
+  const { data, error } = await supabaseClient
     .from("ugens_tilbud")
     .select("*")
     .order("pris", { ascending: true });
 
   if (!error && data) {
     alleTilbud = data;
-    statusBadge.textContent = `${data.length} tilbud`;
-    statusBadge.classList.add("ok");
-  } else {
-    statusBadge.textContent = "Ingen tilbud";
+    if (statusBadge) {
+      statusBadge.textContent = `${data.length} tilbud`;
+    }
   }
 }
 
 async function hentListe() {
-  const { data, error } = await sb
+  const { data, error } = await supabaseClient
     .from("indkoebsliste")
     .select("*")
     .order("koebt", { ascending: true })
@@ -49,116 +46,145 @@ async function hentListe() {
 }
 
 function tegnListe() {
-  antalEl.textContent = indkoebsliste.filter((v) => !v.koebt).length;
   listeEl.innerHTML = "";
+
+  if (indkoebsliste.length === 0) {
+    listeEl.innerHTML = `<li class="tom-tekst">Din indkøbsliste er tom.</li>`;
+    return;
+  }
 
   for (const item of indkoebsliste) {
     const li = document.createElement("li");
-    li.className = "vare-item"
-      + (item.er_tilbud ? " er-tilbud" : "")
-      + (item.koebt ? " koebt" : "");
+    li.className = `vare-kort ${item.er_tilbud ? "tilbud" : ""} ${item.koebt ? "koebt" : ""}`;
 
-    const detaljer = [];
-    if (item.er_tilbud && item.butik) detaljer.push(item.butik);
-    if (item.enhed) detaljer.push(item.enhed);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !!item.koebt;
+    checkbox.className = "vare-check";
+    checkbox.addEventListener("change", () => toggleKoebt(item.id, checkbox.checked));
 
-    li.innerHTML = `
-      <div class="vare-venstre">
-        <input type="checkbox" class="checkbox" ${item.koebt ? "checked" : ""} />
-        <div class="vare-tekst">
-          <strong>${escapeHtml(item.varenavn)}</strong>
-          ${detaljer.length ? `<span class="vare-detaljer">${escapeHtml(detaljer.join(" · "))}</span>` : ""}
-        </div>
-      </div>
-      ${item.pris !== null ? `<span class="vare-pris">${formatPris(item.pris)}</span>` : ""}
+    const info = document.createElement("div");
+    info.className = "vare-info";
+    const metaDele = [];
+    if (item.butik) metaDele.push(item.butik);
+    if (item.enhed) metaDele.push(item.enhed);
+
+    info.innerHTML = `
+      <div class="vare-navn">${escapeHtml(item.varenavn)}</div>
+      ${metaDele.length > 0 ? `<div class="vare-meta">${escapeHtml(metaDele.join(" · "))}</div>` : ""}
     `;
 
-    li.addEventListener("click", () => skiftKoebt(item));
+    li.appendChild(checkbox);
+    li.appendChild(info);
+
+    if (item.pris !== null && item.pris !== undefined) {
+      const prisBoks = document.createElement("div");
+      prisBoks.className = "pris-boks";
+      prisBoks.innerHTML = `
+        <span class="vare-pris">${formatPris(item.pris)}</span>
+        ${item.foer_pris !== null && item.foer_pris !== undefined ? `<span class="foer-pris">Førpris ${formatPris(item.foer_pris)}</span>` : ""}
+      `;
+      li.appendChild(prisBoks);
+    }
+
     listeEl.appendChild(li);
   }
 }
 
-function escapeHtml(tekst) {
-  const div = document.createElement("div");
-  div.textContent = tekst ?? "";
-  return div.innerHTML;
-}
+function visTilbudForslag(soeg) {
+  const tekst = soeg.trim().toLowerCase();
+  forslagEl.innerHTML = "";
 
-function visTilbudForslag(soegning) {
-  const q = soegning.trim().toLowerCase();
-  if (q.length < 2) {
-    forslagEl.classList.add("hidden");
-    forslagEl.innerHTML = "";
+  if (tekst.length < 2) {
+    forslagEl.style.display = "none";
     return;
   }
 
   const matches = alleTilbud
-    .filter((t) => (t.varenavn || "").toLowerCase().includes(q))
+    .filter((t) => (t.varenavn || "").toLowerCase().includes(tekst))
     .slice(0, 8);
 
   if (matches.length === 0) {
-    forslagEl.classList.add("hidden");
-    forslagEl.innerHTML = "";
+    forslagEl.style.display = "none";
     return;
   }
 
-  forslagEl.innerHTML = "";
+  forslagEl.style.display = "block";
+
   for (const t of matches) {
     const div = document.createElement("div");
     div.className = "forslag-item";
+    const metaDele = [];
+    if (t.butik) metaDele.push(t.butik);
+    if (t.enhed) metaDele.push(t.enhed);
+
     div.innerHTML = `
       <div class="forslag-info">
-        <strong>${escapeHtml(t.varenavn)}</strong>
-        <span class="forslag-meta">${escapeHtml(t.butik)}${t.enhed ? " · " + escapeHtml(t.enhed) : ""}</span>
+        <div class="forslag-navn">${escapeHtml(t.varenavn)}</div>
+        <div class="forslag-meta">${escapeHtml(metaDele.join(" · "))}</div>
       </div>
-      <span class="forslag-pris">${formatPris(t.pris)}</span>
+      <div class="pris-boks">
+        <span class="forslag-pris">${formatPris(t.pris)}</span>
+        ${t.foer_pris !== null && t.foer_pris !== undefined ? `<span class="foer-pris">Førpris ${formatPris(t.foer_pris)}</span>` : ""}
+      </div>
     `;
+
     div.addEventListener("click", async () => {
       await tilfoejVare({
         varenavn: t.varenavn,
         er_tilbud: true,
         butik: t.butik,
         pris: t.pris,
+        foer_pris: t.foer_pris,
         enhed: t.enhed,
       });
-      vareInput.value = "";
-      forslagEl.classList.add("hidden");
-      forslagEl.innerHTML = "";
+      inputEl.value = "";
+      forslagEl.style.display = "none";
     });
+
     forslagEl.appendChild(div);
   }
-  forslagEl.classList.remove("hidden");
 }
 
-async function tilfoejVare(vare) {
-  await sb.from("indkoebsliste").insert([vare]);
+async function tilfoejVare(obj) {
+  await supabaseClient.from("indkoebsliste").insert([obj]);
 }
 
-async function skiftKoebt(item) {
-  await sb
-    .from("indkoebsliste")
-    .update({ koebt: !item.koebt })
-    .eq("id", item.id);
-}
-
-rydBtn.addEventListener("click", async () => {
-  await sb.from("indkoebsliste").delete().eq("koebt", true);
-});
-
-vareInput.addEventListener("input", (e) => visTilbudForslag(e.target.value));
-
-addForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const navn = vareInput.value.trim();
+async function tilfoejFritekst() {
+  const navn = inputEl.value.trim();
   if (!navn) return;
   await tilfoejVare({ varenavn: navn, er_tilbud: false });
-  vareInput.value = "";
-  forslagEl.classList.add("hidden");
-  forslagEl.innerHTML = "";
-});
+  inputEl.value = "";
+  forslagEl.style.display = "none";
+}
 
-// Realtids-synkronisering mellem husstandens telefoner
-sb.channel("indkoebsliste-realtime")
+async function toggleKoebt(id, koebt) {
+  await supabaseClient.from("indkoebsliste").update({ koebt }).eq("id", id);
+}
+
+async function rydKoebte() {
+  await supabaseClient.from("indkoebsliste").delete().eq("koebt", true);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+inputEl.addEventListener("input", () => visTilbudForslag(inputEl.value));
+tilfoejBtn.addEventListener("click", tilfoejFritekst);
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") tilfoejFritekst();
+});
+rydBtn.addEventListener("click", rydKoebte);
+
+// Live-synkronisering mellem telefoner
+supabaseClient
+  .channel("indkoebsliste-changes")
   .on(
     "postgres_changes",
     { event: "*", schema: "public", table: "indkoebsliste" },
