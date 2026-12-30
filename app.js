@@ -28,7 +28,7 @@ async function hentTilbud() {
 
   if (!error && data) {
     alleTilbud = data;
-    statusBadge.textContent = `${data.length} REMA-tilbud`;
+    statusBadge.textContent = `${data.length} tilbud`;
     statusBadge.classList.add("ok");
   } else {
     statusBadge.textContent = "Ingen tilbud";
