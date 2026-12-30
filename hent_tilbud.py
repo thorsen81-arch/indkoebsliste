@@ -19,12 +19,19 @@ HEADERS_SUPABASE = {
     "Content-Type": "application/json",
 }
 
-def hent_rema_tilbud_fra_prej(limit=100, max_pages=10):
-    """Henter alle REMA 1000-tilbud fra Prej API via pagination (page=1, 2, 3...)."""
+# Prej chain_slug -> Navn der vises i din app
+KAEDER = {
+    "rema1000": "REMA 1000",
+    "netto": "Netto",
+    "lidl": "Lidl",
+}
+
+def hent_tilbud_for_kaede(chain_slug, butik_navn, limit=100, max_pages=10):
+    """Henter alle tilbud for én kæde fra Prej API via pagination."""
     alle_tilbud = []
 
     for page in range(1, max_pages + 1):
-        params = urlencode({"chain": "rema1000", "limit": limit, "page": page})
+        params = urlencode({"chain": chain_slug, "limit": limit, "page": page})
         url = f"https://api.prej.app/v1/offers?{params}"
         req = urllib.request.Request(
             url,
@@ -34,12 +41,12 @@ def hent_rema_tilbud_fra_prej(limit=100, max_pages=10):
                 "User-Agent": "Indkoebsapp/1.0",
             },
         )
-        print(f"Henter side {page}...")
+        print(f"[{butik_navn}] Henter side {page}...")
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
 
         items = data.get("offers", []) if isinstance(data, dict) else []
-        print(f"  -> Modtog {len(items)} varer på side {page}.")
+        print(f"  -> Modtog {len(items)} varer.")
 
         if not items:
             break
@@ -56,20 +63,20 @@ def hent_rema_tilbud_fra_prej(limit=100, max_pages=10):
                     "varenavn": navn,
                     "pris": round(float(pris_oere) / 100, 2),
                     "enhed": enhed or None,
-                    "butik": "REMA 1000",
+                    "butik": butik_navn,
                     "gyldig_til": str(gyldig_til)[:10] if gyldig_til else None,
                     "kategori": kategori or None,
                 })
 
-        # Hvis vi fik færre varer end 'limit', er der ikke flere sider
         if len(items) < limit:
             break
 
     return alle_tilbud
 
-def opdater_supabase(tilbud):
-    # 1. Ryd gamle REMA 1000-tilbud
-    del_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud?butik=eq.REMA%201000"
+def opdater_supabase_for_kaede(butik_navn, tilbud):
+    # 1. Ryd kun gamle tilbud for denne specifikke kæde
+    encoded_butik = butik_navn.replace(" ", "%20")
+    del_url = f"{SUPABASE_URL}/rest/v1/ugens_tilbud?butik=eq.{encoded_butik}"
     del_req = urllib.request.Request(del_url, headers=HEADERS_SUPABASE, method="DELETE")
     with urllib.request.urlopen(del_req, timeout=30):
         pass
@@ -89,15 +96,17 @@ def opdater_supabase(tilbud):
             pass
 
 def main():
-    print("Henter alle REMA 1000-tilbud fra Prej API...")
-    tilbud = hent_rema_tilbud_fra_prej()
-    print(f"Fandt i alt {len(tilbud)} tilbudsvarer.")
-    if not tilbud:
-        print("Ingen tilbud fundet – afbryder uden at slette eksisterende data.")
-        return
+    total = 0
+    for chain_slug, butik_navn in KAEDER.items():
+        tilbud = hent_tilbud_for_kaede(chain_slug, butik_navn)
+        print(f"Fandt i alt {len(tilbud)} tilbud for {butik_navn}.")
+        if tilbud:
+            opdater_supabase_for_kaede(butik_navn, tilbud)
+            total += len(tilbud)
+        else:
+            print(f"  -> Ingen tilbud fundet for {butik_navn}, beholder evt. eksisterende data.")
 
-    opdater_supabase(tilbud)
-    print("Supabase-tabellen 'ugens_tilbud' er opdateret!")
+    print(f"Færdig! Supabase 'ugens_tilbud' er opdateret med {total} tilbud i alt.")
 
 if __name__ == "__main__":
     try:
