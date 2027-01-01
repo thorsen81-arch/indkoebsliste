@@ -822,7 +822,7 @@ if (inputEl) {
   });
 }
 if (inputRydBtn) {
-  inputRydBtn.addEventListener("click", (e) => {
+  const rydSoegefelt = (e) => {
     e.preventDefault();
     e.stopPropagation();
     inputEl.value = "";
@@ -830,7 +830,9 @@ if (inputRydBtn) {
     forslagEl.innerHTML = "";
     forslagEl.classList.add("hidden");
     inputEl.focus();
-  });
+  };
+  inputRydBtn.addEventListener("pointerdown", rydSoegefelt);
+  inputRydBtn.addEventListener("click", rydSoegefelt);
 }
 if (inputAntalMinusBtn) {
   inputAntalMinusBtn.addEventListener("click", (e) => {

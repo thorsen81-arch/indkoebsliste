@@ -82,9 +82,10 @@ body {
 }
 
 #vare-input {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
-  padding: 13px 6px 13px 14px;
+  padding: 13px 6px 13px 12px;
   font-size: 1rem;
   border: none;
   background: transparent;
@@ -92,17 +93,25 @@ body {
 }
 
 .input-ryd-btn {
-  width: 22px;
-  height: 22px;
+  position: relative;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
   margin-right: 6px;
   border: none;
-  border-radius: 999px;
+  border-radius: 50%;
+  -webkit-appearance: none;
+  appearance: none;
   background: #e2e8f0;
   color: #475569;
-  font-size: 1rem;
+  font-size: 1.15rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   justify-content: center;
