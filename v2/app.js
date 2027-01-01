@@ -120,15 +120,30 @@ const GANG_KEYWORDS = [
 
 let alleTilbud = [];
 let indkoebsliste = [];
+let redigerNoteId = null;
+let fritekstAntal = 1;
 
 // Matcher de præcise id'er fra index.html (BR-04)
 const formEl = document.getElementById("add-form");
 const inputEl = document.getElementById("vare-input");
+const inputAntalMinusBtn = document.getElementById("input-antal-minus");
+const inputAntalPlusBtn = document.getElementById("input-antal-plus");
+const inputAntalVaerdiEl = document.getElementById("input-antal-vaerdi");
 const forslagEl = document.getElementById("tilbud-forslag");
 const listeEl = document.getElementById("indkoebsliste");
 const antalVarEl = document.getElementById("antal-var");
 const rydBtn = document.getElementById("ryd-btn");
 const statusBadge = document.getElementById("status-badge");
+
+function saetFritekstAntal(nytAntal) {
+  fritekstAntal = Math.max(1, Number(nytAntal) || 1);
+  if (inputAntalVaerdiEl) {
+    inputAntalVaerdiEl.textContent = String(fritekstAntal);
+  }
+  if (inputAntalMinusBtn) {
+    inputAntalMinusBtn.disabled = fritekstAntal <= 1;
+  }
+}
 
 function formatPris(pris) {
   return Number(pris).toFixed(2).replace(".", ",") + " kr.";
@@ -234,8 +249,16 @@ async function hentListe() {
 }
 
 function bygVareKort(item) {
+  const antal = Math.max(1, Number(item.antal) || 1);
+  const noteTekst = (item.note || "").trim();
+  const redigererNote = redigerNoteId === item.id;
+
   const li = document.createElement("li");
   li.className = `vare-kort ${item.er_tilbud ? "tilbud" : ""} ${item.koebt ? "koebt" : ""}`;
+
+  // Øverste række: afkrydsning + vareinfo + pris
+  const top = document.createElement("div");
+  top.className = "vare-top";
 
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
@@ -255,16 +278,17 @@ function bygVareKort(item) {
   info.innerHTML = `
     <div class="vare-navn">${escapeHtml(item.varenavn)}</div>
     ${metaDele.length > 0 ? `<div class="vare-meta">${escapeHtml(metaDele.join(" · "))}</div>` : ""}
+    ${noteTekst ? `<div class="vare-note">${escapeHtml(noteTekst)}</div>` : ""}
   `;
 
-  // Klik på selve teksten toggler også afkrydsning for hurtig betjening på mobil
+  // Klik på selve teksten toggler afkrydsning for hurtig betjening på mobil
   info.addEventListener("click", () => {
     checkbox.checked = !checkbox.checked;
     toggleKoebt(item.id, checkbox.checked);
   });
 
-  li.appendChild(checkbox);
-  li.appendChild(info);
+  top.appendChild(checkbox);
+  top.appendChild(info);
 
   if (item.pris !== null && item.pris !== undefined) {
     const prisBoks = document.createElement("div");
@@ -273,7 +297,115 @@ function bygVareKort(item) {
       <span class="vare-pris">${formatPris(item.pris)}</span>
       ${item.foer_pris !== null && item.foer_pris !== undefined ? `<span class="foer-pris">Før ${formatPris(item.foer_pris)}</span>` : ""}
     `;
-    li.appendChild(prisBoks);
+    top.appendChild(prisBoks);
+  }
+
+  li.appendChild(top);
+
+  // Nederste række: mængde-tæller (- / +) og hurtig note-knap (afkrydser ikke varen)
+  const bund = document.createElement("div");
+  bund.className = "vare-bund";
+  bund.addEventListener("click", (e) => e.stopPropagation());
+
+  const stepper = document.createElement("div");
+  stepper.className = "antal-stepper";
+
+  const minusBtn = document.createElement("button");
+  minusBtn.type = "button";
+  minusBtn.className = "antal-btn";
+  minusBtn.textContent = "−";
+  minusBtn.disabled = antal <= 1;
+  minusBtn.setAttribute("aria-label", `Mindsk antal for ${item.varenavn}`);
+  minusBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (antal > 1) opdaterAntal(item.id, antal - 1);
+  });
+
+  const antalTal = document.createElement("span");
+  antalTal.className = "antal-vaerdi";
+  antalTal.textContent = `${antal} stk.`;
+
+  const plusBtn = document.createElement("button");
+  plusBtn.type = "button";
+  plusBtn.className = "antal-btn";
+  plusBtn.textContent = "+";
+  plusBtn.setAttribute("aria-label", `Øg antal for ${item.varenavn}`);
+  plusBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    opdaterAntal(item.id, antal + 1);
+  });
+
+  stepper.appendChild(minusBtn);
+  stepper.appendChild(antalTal);
+  stepper.appendChild(plusBtn);
+
+  const noteBtn = document.createElement("button");
+  noteBtn.type = "button";
+  noteBtn.className = `note-btn ${noteTekst ? "har-note" : ""}`;
+  noteBtn.setAttribute("aria-label", noteTekst ? `Redigér note for ${item.varenavn}` : `Tilføj note til ${item.varenavn}`);
+  noteBtn.innerHTML = `✎ <span>${noteTekst ? "Redigér note" : "Note"}</span>`;
+  noteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    redigerNoteId = redigererNote ? null : item.id;
+    tegnListe();
+    if (redigerNoteId === item.id) {
+      const aktivInput = listeEl.querySelector(`.note-input[data-id="${item.id}"]`);
+      if (aktivInput) {
+        aktivInput.focus();
+        aktivInput.setSelectionRange(aktivInput.value.length, aktivInput.value.length);
+      }
+    }
+  });
+
+  bund.appendChild(stepper);
+  bund.appendChild(noteBtn);
+  li.appendChild(bund);
+
+  // Let inline-editor til note
+  if (redigererNote) {
+    const noteForm = document.createElement("form");
+    noteForm.className = "note-editor";
+    noteForm.addEventListener("click", (e) => e.stopPropagation());
+
+    const noteInput = document.createElement("input");
+    noteInput.type = "text";
+    noteInput.className = "note-input";
+    noteInput.dataset.id = item.id;
+    noteInput.maxLength = 120;
+    noteInput.placeholder = "Fx modne, uden laktose, 2 pakker...";
+    noteInput.value = noteTekst;
+    noteInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        redigerNoteId = null;
+        tegnListe();
+      }
+    });
+
+    const gemBtn = document.createElement("button");
+    gemBtn.type = "submit";
+    gemBtn.className = "note-gem-btn";
+    gemBtn.textContent = "Gem";
+
+    const lukBtn = document.createElement("button");
+    lukBtn.type = "button";
+    lukBtn.className = "note-luk-btn";
+    lukBtn.textContent = "Luk";
+    lukBtn.addEventListener("click", () => {
+      redigerNoteId = null;
+      tegnListe();
+    });
+
+    noteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nyNote = noteInput.value.trim();
+      redigerNoteId = null;
+      await opdaterNote(item.id, nyNote);
+    });
+
+    noteForm.appendChild(noteInput);
+    noteForm.appendChild(gemBtn);
+    noteForm.appendChild(lukBtn);
+    li.appendChild(noteForm);
   }
 
   return li;
@@ -383,6 +515,56 @@ function findStandardForslag(tekst, maksAntal = 8) {
   return [...starterMed, ...indeholder].slice(0, maksAntal);
 }
 
+function bygForslagStepper(onChange) {
+  let valgtAntal = 1;
+
+  const stepper = document.createElement("div");
+  stepper.className = "forslag-stepper";
+  stepper.addEventListener("click", (e) => e.stopPropagation());
+
+  const minusBtn = document.createElement("button");
+  minusBtn.type = "button";
+  minusBtn.className = "forslag-antal-btn";
+  minusBtn.textContent = "−";
+  minusBtn.disabled = true;
+  minusBtn.setAttribute("aria-label", "Mindsk antal");
+
+  const talSpan = document.createElement("span");
+  talSpan.className = "forslag-antal-vaerdi";
+  talSpan.textContent = "1";
+
+  const plusBtn = document.createElement("button");
+  plusBtn.type = "button";
+  plusBtn.className = "forslag-antal-btn";
+  plusBtn.textContent = "+";
+  plusBtn.setAttribute("aria-label", "Øg antal");
+
+  const opdaterVisning = () => {
+    talSpan.textContent = String(valgtAntal);
+    minusBtn.disabled = valgtAntal <= 1;
+    onChange(valgtAntal);
+  };
+
+  minusBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (valgtAntal > 1) {
+      valgtAntal -= 1;
+      opdaterVisning();
+    }
+  });
+
+  plusBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    valgtAntal += 1;
+    opdaterVisning();
+  });
+
+  stepper.appendChild(minusBtn);
+  stepper.appendChild(talSpan);
+  stepper.appendChild(plusBtn);
+  return stepper;
+}
+
 function visTilbudForslag(soeg) {
   const tekst = soeg.trim().toLowerCase();
   forslagEl.innerHTML = "";
@@ -408,25 +590,27 @@ function visTilbudForslag(soeg) {
   forslagEl.classList.remove("hidden");
 
   for (const t of tilbudMatches) {
+    let valgtAntal = 1;
     const div = document.createElement("div");
     div.className = "forslag-item";
+
     const metaDele = [];
     if (t.butik) metaDele.push(t.butik);
     if (t.enhed) metaDele.push(t.enhed);
     if (t.kategori) metaDele.push(t.kategori);
 
-    div.innerHTML = `
-      <div class="forslag-info">
-        <div class="forslag-navn">${escapeHtml(t.varenavn)}</div>
-        <div class="forslag-meta">${escapeHtml(metaDele.join(" · "))}</div>
-      </div>
-      <div class="pris-boks">
+    const infoDiv = document.createElement("div");
+    infoDiv.className = "forslag-info";
+    infoDiv.innerHTML = `
+      <div class="forslag-navn">${escapeHtml(t.varenavn)}</div>
+      <div class="forslag-meta">${escapeHtml(metaDele.join(" · "))}</div>
+      <div class="forslag-pris-linje">
         <span class="forslag-pris">${formatPris(t.pris)}</span>
         ${t.foer_pris !== null && t.foer_pris !== undefined ? `<span class="foer-pris">Før ${formatPris(t.foer_pris)}</span>` : ""}
       </div>
     `;
 
-    div.addEventListener("click", async () => {
+    const udfoerTilfoej = async () => {
       await tilfoejVare({
         varenavn: t.varenavn,
         er_tilbud: true,
@@ -434,41 +618,113 @@ function visTilbudForslag(soeg) {
         pris: t.pris,
         foer_pris: t.foer_pris,
         enhed: t.enhed,
+        antal: valgtAntal,
       });
       inputEl.value = "";
       forslagEl.classList.add("hidden");
+    };
+
+    infoDiv.addEventListener("click", udfoerTilfoej);
+
+    const handlinger = document.createElement("div");
+    handlinger.className = "forslag-handlinger";
+    handlinger.addEventListener("click", (e) => e.stopPropagation());
+
+    const stepper = bygForslagStepper((nyt) => {
+      valgtAntal = nyt;
     });
 
+    const tilfoejBtn = document.createElement("button");
+    tilfoejBtn.type = "button";
+    tilfoejBtn.className = "forslag-tilfoej-btn";
+    tilfoejBtn.textContent = "+ Tilføj";
+    tilfoejBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      udfoerTilfoej();
+    });
+
+    handlinger.appendChild(stepper);
+    handlinger.appendChild(tilfoejBtn);
+
+    div.appendChild(infoDiv);
+    div.appendChild(handlinger);
     forslagEl.appendChild(div);
   }
 
   for (const s of standardMatches) {
+    let valgtAntal = 1;
     const div = document.createElement("div");
     div.className = "forslag-item standard-vare";
 
-    div.innerHTML = `
-      <div class="forslag-info">
-        <div class="forslag-navn">${escapeHtml(s.navn)}</div>
-        <div class="forslag-meta">${escapeHtml(s.gang)}</div>
-      </div>
-      <span class="standard-badge">+ Tilføj</span>
+    const infoDiv = document.createElement("div");
+    infoDiv.className = "forslag-info";
+    infoDiv.innerHTML = `
+      <div class="forslag-navn">${escapeHtml(s.navn)}</div>
+      <div class="forslag-meta">${escapeHtml(s.gang)}</div>
     `;
 
-    div.addEventListener("click", async () => {
+    const udfoerTilfoej = async () => {
       await tilfoejVare({
         varenavn: s.navn,
         er_tilbud: false,
+        antal: valgtAntal,
       });
       inputEl.value = "";
       forslagEl.classList.add("hidden");
+    };
+
+    infoDiv.addEventListener("click", udfoerTilfoej);
+
+    const handlinger = document.createElement("div");
+    handlinger.className = "forslag-handlinger";
+    handlinger.addEventListener("click", (e) => e.stopPropagation());
+
+    const stepper = bygForslagStepper((nyt) => {
+      valgtAntal = nyt;
     });
 
+    const tilfoejBtn = document.createElement("button");
+    tilfoejBtn.type = "button";
+    tilfoejBtn.className = "forslag-tilfoej-btn";
+    tilfoejBtn.textContent = "+ Tilføj";
+    tilfoejBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      udfoerTilfoej();
+    });
+
+    handlinger.appendChild(stepper);
+    handlinger.appendChild(tilfoejBtn);
+
+    div.appendChild(infoDiv);
+    div.appendChild(handlinger);
     forslagEl.appendChild(div);
   }
 }
 
 async function tilfoejVare(obj) {
-  const { error } = await supabaseClient.from(LISTE_TABEL).insert([obj]);
+  const tilfoejAntal = Math.max(1, Number(obj.antal) || 1);
+  const navnLav = (obj.varenavn || "").trim().toLowerCase();
+  const butik = obj.butik || "";
+  const erTilbud = !!obj.er_tilbud;
+
+  // Undgå dubletter: hvis samme ukøbte vare (navn + butik + er_tilbud) allerede er på listen, læg antal oveni
+  const eksisterende = indkoebsliste.find(
+    (v) =>
+      !v.koebt &&
+      (v.varenavn || "").trim().toLowerCase() === navnLav &&
+      (v.butik || "") === butik &&
+      !!v.er_tilbud === erTilbud
+  );
+
+  if (eksisterende) {
+    const nuvaerendeAntal = Math.max(1, Number(eksisterende.antal) || 1);
+    await opdaterAntal(eksisterende.id, nuvaerendeAntal + tilfoejAntal);
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from(LISTE_TABEL)
+    .insert([{ ...obj, antal: tilfoejAntal }]);
   if (error) {
     console.error("Fejl ved tilføjelse af vare:", error);
   }
@@ -477,8 +733,10 @@ async function tilfoejVare(obj) {
 async function tilfoejFritekst() {
   const navn = inputEl.value.trim();
   if (!navn) return;
-  await tilfoejVare({ varenavn: navn, er_tilbud: false });
+  const antal = fritekstAntal;
+  await tilfoejVare({ varenavn: navn, er_tilbud: false, antal });
   inputEl.value = "";
+  saetFritekstAntal(1);
   forslagEl.classList.add("hidden");
 }
 
@@ -489,6 +747,43 @@ async function toggleKoebt(id, koebt) {
     .eq("id", id);
   if (error) {
     console.error("Fejl ved opdatering af vare:", error);
+  }
+}
+
+async function opdaterAntal(id, nytAntal) {
+  const gyldigtAntal = Math.max(1, Number(nytAntal) || 1);
+  // Optimistisk opdatering så - / + føles øjeblikkelig på mobilen
+  const lokal = indkoebsliste.find((v) => v.id === id);
+  if (lokal) {
+    lokal.antal = gyldigtAntal;
+    tegnListe();
+  }
+
+  const { error } = await supabaseClient
+    .from(LISTE_TABEL)
+    .update({ antal: gyldigtAntal })
+    .eq("id", id);
+  if (error) {
+    console.error("Fejl ved opdatering af antal:", error);
+    hentListe();
+  }
+}
+
+async function opdaterNote(id, nyNote) {
+  const renNote = (nyNote || "").trim() || null;
+  const lokal = indkoebsliste.find((v) => v.id === id);
+  if (lokal) {
+    lokal.note = renNote;
+    tegnListe();
+  }
+
+  const { error } = await supabaseClient
+    .from(LISTE_TABEL)
+    .update({ note: renNote })
+    .eq("id", id);
+  if (error) {
+    console.error("Fejl ved opdatering af note:", error);
+    hentListe();
   }
 }
 
@@ -513,6 +808,20 @@ function escapeHtml(str) {
 
 if (inputEl) {
   inputEl.addEventListener("input", () => visTilbudForslag(inputEl.value));
+}
+if (inputAntalMinusBtn) {
+  inputAntalMinusBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (fritekstAntal > 1) saetFritekstAntal(fritekstAntal - 1);
+  });
+}
+if (inputAntalPlusBtn) {
+  inputAntalPlusBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    saetFritekstAntal(fritekstAntal + 1);
+  });
 }
 if (formEl) {
   formEl.addEventListener("submit", (e) => {

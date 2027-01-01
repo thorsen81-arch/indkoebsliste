@@ -21,12 +21,19 @@
 
     <section class="search-section">
       <form id="add-form" class="add-form" autocomplete="off">
-        <input
-          id="vare-input"
-          type="text"
-          placeholder="Tilføj vare (fx mælk, smør, Pepsi)..."
-          enterkeyhint="done"
-        />
+        <div class="input-wrapper">
+          <input
+            id="vare-input"
+            type="text"
+            placeholder="Tilføj vare (fx mælk, smør, Pepsi)..."
+            enterkeyhint="done"
+          />
+          <div class="input-stepper" aria-label="Vælg antal">
+            <button type="button" id="input-antal-minus" class="input-antal-btn" disabled aria-label="Mindsk antal">−</button>
+            <span id="input-antal-vaerdi" class="input-antal-vaerdi">1</span>
+            <button type="button" id="input-antal-plus" class="input-antal-btn" aria-label="Øg antal">+</button>
+          </div>
+        </div>
         <button type="submit" class="btn-add">Tilføj</button>
       </form>
       <div id="tilbud-forslag" class="forslag-liste hidden"></div>
