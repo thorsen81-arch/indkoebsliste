@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e293b" />
-  <title>Indkøbsliste</title>
+  <title>Indkøbsliste v2</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -12,7 +12,10 @@
 <body>
   <div class="app">
     <header class="header">
-      <h1>Indkøbsliste</h1>
+      <div class="header-titel">
+        <h1>Indkøbsliste</h1>
+        <span class="version-pill">v2</span>
+      </div>
       <span id="status-badge" class="status-badge">Indlæser...</span>
     </header>
 
@@ -38,6 +41,7 @@
     </main>
   </div>
 
+  <script src="standardvarer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
