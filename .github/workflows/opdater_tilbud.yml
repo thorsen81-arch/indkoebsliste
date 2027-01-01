@@ -1,4 +1,4 @@
-name: Opdater REMA 1000, Netto & Lidl tilbud
+name: Opdater REMA 1000, Netto & Lidl tilbud (v2 - eTilbudsavis MCP)
 
 on:
   schedule:
@@ -18,9 +18,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Kør hent_tilbud.py
+      - name: Kør hent_tilbud.py (eTilbudsavis MCP -> ugens_tilbud_v2)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-          PREJ_API_KEY: ${{ secrets.PREJ_API_KEY }}
         run: python hent_tilbud.py
