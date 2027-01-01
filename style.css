@@ -84,11 +84,38 @@ body {
 #vare-input {
   flex: 1;
   min-width: 0;
-  padding: 13px 10px 13px 14px;
+  padding: 13px 6px 13px 14px;
   font-size: 1rem;
   border: none;
   background: transparent;
   outline: none;
+}
+
+.input-ryd-btn {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  border: none;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.input-ryd-btn:active {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.input-ryd-btn.hidden {
+  display: none;
 }
 
 .input-stepper {
