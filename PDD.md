@@ -17,11 +17,11 @@
   - **Gruppering efter butik:** Indkøbslisten opdeles automatisk efter butik (**REMA 1000**, **Netto**, **Lidl**), mens ikke-tilbudsvarer samles i en fælles gruppe.  
   - **Automatisk sortering efter varekategori/gang:** Varer sorteres efter formodet placering i butikken: *Frugt & grønt → Brød & kager → Kølevarer & mejeri (fx mælk, smør, yoghurt) → Kød, fisk & fjerkræ → Frost → Kolonial & tørvarer → Drikkevarer → Husholdning & personlig pleje → Øvrige / ukendt kategori*.  
   - **Skift af datakilde til eTilbudsavis MCP** (`https://etilbudsavis.dk/mcp`): Primær datakilde i `hent_tilbud.py` (via Pythons `http.client` og filtrering på ugens aktuelle avis pr. kæde), så vi får 100 % strukturerede varekategorier (`department`) uden API-nøgle. Prej API udfases.
+  - **Mængdeangivelse og egne noter på varer:** Hurtig `- / +`-tæller for `antal` (minimum 1) samt mulighed for at tilføje/redigere en kort `note` pr. vare, gemt og synkroniseret i realtid i `indkoebsliste_v2`.
 - **Out-of-Scope (skal IKKE med nu – Nice-to-have til senere versioner):**  
   - Priser på alle varer (ikke kun tilbudsvarer / normalpriser på hele sortimentet).  
   - Simpel PIN-kode ved åbning (fælles husstandskode).  
   - `standardvarer`\-tabel (historik/autoudfyldning for varer uden tilbud).  
-  - Mængdeangivelse og egne noter på varer.  
   - Estimeret totalpris på indkøbslisten (baseret på tilbuds- og normalpriser).  
   - Stregkodescanner eller hurtige genveje til faste søndagsvarer.  
   - Lokation / nærmeste butikker ("I nærheden"-knap via GPS/OpenStreetMap).  
@@ -67,6 +67,7 @@
   - `foer_pris` (numeric, valgfri – førpris vist under tilbudspris)  
   - `enhed` (text, valgfri – pakkestørrelse/enhed)  
   - `antal` (integer, standard `1`)  
+  - `note` (text, valgfri – kort brugerdefineret note, fx `"modne"` eller `"uden laktose"`)  
   - `koebt` (boolean – `true` / `false` ved afkrydsning)  
   - `created_at` (timestamp, UTC)
 

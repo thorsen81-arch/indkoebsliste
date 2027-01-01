@@ -65,22 +65,76 @@ body {
   gap: 8px;
 }
 
-#vare-input {
+.input-wrapper {
   flex: 1;
-  padding: 14px 16px;
-  font-size: 1rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   border: 2px solid #cbd5e1;
   border-radius: 12px;
   background: #ffffff;
-  outline: none;
+  padding-right: 6px;
+  transition: border-color 0.15s ease;
 }
 
-#vare-input:focus {
+.input-wrapper:focus-within {
   border-color: #2563eb;
 }
 
+#vare-input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 10px 13px 14px;
+  font-size: 1rem;
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.input-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.input-antal-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-antal-btn:active:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.input-antal-btn:disabled {
+  color: #cbd5e1;
+  cursor: default;
+}
+
+.input-antal-vaerdi {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  min-width: 18px;
+  text-align: center;
+}
+
 .btn-add {
-  padding: 0 20px;
+  padding: 0 18px;
   font-size: 1rem;
   font-weight: 600;
   border: none;
@@ -88,6 +142,7 @@ body {
   background: #1e293b;
   color: #ffffff;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .forslag-liste {
@@ -107,11 +162,10 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: #fef9c3;
   border-bottom: 1px solid #fde047;
-  cursor: pointer;
-  gap: 10px;
+  gap: 8px;
 }
 
 .forslag-item:last-child {
@@ -132,33 +186,125 @@ body {
   color: #64748b;
 }
 
-.standard-badge {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #334155;
-  background: #f1f5f9;
-  padding: 4px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
+.forslag-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
 }
 
 .forslag-navn {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.93rem;
   color: #0f172a;
+  line-height: 1.25;
+  word-break: break-word;
 }
 
 .forslag-meta {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: #713f12;
   margin-top: 2px;
 }
 
+.forslag-pris-linje {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 3px;
+}
+
 .forslag-pris {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: #0f172a;
   white-space: nowrap;
+}
+
+.forslag-handlinger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.forslag-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.forslag-antal-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.forslag-antal-btn:active:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.forslag-antal-btn:disabled {
+  color: #cbd5e1;
+  cursor: default;
+}
+
+.forslag-antal-vaerdi {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  min-width: 18px;
+  text-align: center;
+}
+
+.forslag-tilfoej-btn {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #1e293b;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.forslag-tilfoej-btn:active {
+  background: #334155;
+}
+
+@media (max-width: 420px) {
+  .forslag-item {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .forslag-antal-btn {
+    width: 24px;
+    height: 24px;
+    font-size: 0.9rem;
+  }
+
+  .forslag-antal-vaerdi {
+    font-size: 0.76rem;
+    min-width: 16px;
+  }
+
+  .forslag-tilfoej-btn {
+    font-size: 0.74rem;
+    padding: 5px 8px;
+  }
 }
 
 .list-section {
@@ -285,12 +431,18 @@ body {
 /* Varekort */
 .vare-kort {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   padding: 11px 12px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
+  gap: 8px;
+}
+
+.vare-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 12px;
 }
 
@@ -300,13 +452,17 @@ body {
 }
 
 .vare-kort.koebt {
-  opacity: 0.52;
+  opacity: 0.55;
+}
+
+.vare-kort.koebt .vare-navn {
   text-decoration: line-through;
 }
 
 .vare-check {
   width: 22px;
   height: 22px;
+  margin-top: 1px;
   accent-color: #16a34a;
   cursor: pointer;
   flex-shrink: 0;
@@ -333,6 +489,139 @@ body {
 
 .vare-kort.tilbud .vare-meta {
   color: #713f12;
+}
+
+.vare-note {
+  font-size: 0.8rem;
+  color: #334155;
+  font-style: italic;
+  margin-top: 4px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border-left: 2px solid #94a3b8;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+.vare-kort.tilbud .vare-note {
+  border-left-color: #ca8a04;
+  color: #713f12;
+}
+
+/* Mængde-tæller og note-knap */
+.vare-bund {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 34px;
+  gap: 8px;
+}
+
+.antal-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.antal-btn {
+  width: 28px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.antal-btn:active:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.antal-btn:disabled {
+  color: #cbd5e1;
+  cursor: default;
+}
+
+.antal-vaerdi {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  padding: 0 6px;
+  min-width: 44px;
+  text-align: center;
+}
+
+.note-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.note-btn:active {
+  background: #e2e8f0;
+}
+
+.note-btn.har-note {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+/* Inline note-editor */
+.note-editor {
+  display: flex;
+  gap: 6px;
+  padding-left: 34px;
+  margin-top: 2px;
+}
+
+.note-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  font-size: 0.88rem;
+  border: 1.5px solid #2563eb;
+  border-radius: 8px;
+  background: #ffffff;
+  outline: none;
+}
+
+.note-gem-btn {
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.note-luk-btn {
+  padding: 0 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
 }
 
 .pris-boks {
