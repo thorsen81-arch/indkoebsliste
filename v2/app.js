@@ -126,6 +126,7 @@ let fritekstAntal = 1;
 // Matcher de præcise id'er fra index.html (BR-04)
 const formEl = document.getElementById("add-form");
 const inputEl = document.getElementById("vare-input");
+const inputRydBtn = document.getElementById("input-ryd-btn");
 const inputAntalMinusBtn = document.getElementById("input-antal-minus");
 const inputAntalPlusBtn = document.getElementById("input-antal-plus");
 const inputAntalVaerdiEl = document.getElementById("input-antal-vaerdi");
@@ -143,6 +144,11 @@ function saetFritekstAntal(nytAntal) {
   if (inputAntalMinusBtn) {
     inputAntalMinusBtn.disabled = fritekstAntal <= 1;
   }
+}
+
+function opdaterRydKnap() {
+  if (!inputRydBtn || !inputEl) return;
+  inputRydBtn.classList.toggle("hidden", inputEl.value.length === 0);
 }
 
 function formatPris(pris) {
@@ -621,6 +627,7 @@ function visTilbudForslag(soeg) {
         antal: valgtAntal,
       });
       inputEl.value = "";
+      opdaterRydKnap();
       forslagEl.classList.add("hidden");
     };
 
@@ -670,6 +677,7 @@ function visTilbudForslag(soeg) {
         antal: valgtAntal,
       });
       inputEl.value = "";
+      opdaterRydKnap();
       forslagEl.classList.add("hidden");
     };
 
@@ -736,6 +744,7 @@ async function tilfoejFritekst() {
   const antal = fritekstAntal;
   await tilfoejVare({ varenavn: navn, er_tilbud: false, antal });
   inputEl.value = "";
+  opdaterRydKnap();
   saetFritekstAntal(1);
   forslagEl.classList.add("hidden");
 }
@@ -807,7 +816,21 @@ function escapeHtml(str) {
 }
 
 if (inputEl) {
-  inputEl.addEventListener("input", () => visTilbudForslag(inputEl.value));
+  inputEl.addEventListener("input", () => {
+    opdaterRydKnap();
+    visTilbudForslag(inputEl.value);
+  });
+}
+if (inputRydBtn) {
+  inputRydBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    inputEl.value = "";
+    opdaterRydKnap();
+    forslagEl.innerHTML = "";
+    forslagEl.classList.add("hidden");
+    inputEl.focus();
+  });
 }
 if (inputAntalMinusBtn) {
   inputAntalMinusBtn.addEventListener("click", (e) => {
