@@ -4,57 +4,115 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e293b" />
-  <title>Indkøbsliste v2</title>
+  <title>Indkøbsliste</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2.3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="header-titel">
-        <h1>Indkøbsliste</h1>
-        <span class="version-pill">v2</span>
+      <div class="menu-wrapper">
+        <button
+          type="button"
+          id="menu-trigger"
+          class="menu-trigger"
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <span id="menu-titel" class="menu-titel">Liste 1</span>
+          <span class="menu-pil" aria-hidden="true">▾</span>
+        </button>
+
+        <nav id="app-menu" class="app-menu hidden" hidden aria-label="Vælg liste eller side">
+          <div id="menu-lister" class="menu-lister"></div>
+
+          <div class="menu-ny-liste-wrap">
+            <button type="button" id="ny-liste-btn" class="menu-ny-liste-btn">+ Ny liste</button>
+            <form id="ny-liste-form" class="ny-liste-form hidden" hidden>
+              <input
+                type="text"
+                id="ny-liste-input"
+                class="ny-liste-input"
+                placeholder="Navn på ny liste..."
+                maxlength="40"
+              />
+              <button type="submit" class="ny-liste-gem-btn">Opret</button>
+            </form>
+          </div>
+
+          <hr class="menu-divider" />
+
+          <div class="menu-faste">
+            <button type="button" class="menu-punkt menu-fast-punkt" data-view="tilbuds-info">
+              <span>Tilbuds info</span>
+            </button>
+            <button type="button" class="menu-punkt menu-fast-punkt" data-view="indstillinger">
+              <span>Indstillinger</span>
+              <span class="version-pill">v2</span>
+            </button>
+          </div>
+        </nav>
       </div>
+
       <span id="status-badge" class="status-badge">Indlæser...</span>
     </header>
 
-    <section class="search-section">
-      <form id="add-form" class="add-form" autocomplete="off">
-        <div class="input-wrapper">
-          <input
-            id="vare-input"
-            type="text"
-            placeholder="Tilføj vare (fx mælk, smør, Pepsi)..."
-            enterkeyhint="done"
-          />
-          <button
-            type="button"
-            id="input-ryd-btn"
-            class="input-ryd-btn hidden"
-            aria-label="Ryd søgefelt"
-          >×</button>
-          <div class="input-stepper" aria-label="Vælg antal">
-            <button type="button" id="input-antal-minus" class="input-antal-btn" disabled aria-label="Mindsk antal">−</button>
-            <span id="input-antal-vaerdi" class="input-antal-vaerdi">1</span>
-            <button type="button" id="input-antal-plus" class="input-antal-btn" aria-label="Øg antal">+</button>
+    <div id="liste-view">
+      <section class="search-section">
+        <form id="add-form" class="add-form" autocomplete="off">
+          <div class="input-wrapper">
+            <input
+              id="vare-input"
+              type="text"
+              placeholder="Tilføj vare (fx mælk, smør, Pepsi)..."
+              enterkeyhint="done"
+            />
+            <button
+              type="button"
+              id="input-ryd-btn"
+              class="input-ryd-btn hidden"
+              aria-label="Ryd søgefelt"
+            >×</button>
+            <div class="input-stepper" aria-label="Vælg antal">
+              <button type="button" id="input-antal-minus" class="input-antal-btn" disabled aria-label="Mindsk antal">−</button>
+              <span id="input-antal-vaerdi" class="input-antal-vaerdi">1</span>
+              <button type="button" id="input-antal-plus" class="input-antal-btn" aria-label="Øg antal">+</button>
+            </div>
           </div>
+          <button type="submit" class="btn-add">Tilføj</button>
+        </form>
+        <div id="tilbud-forslag" class="forslag-liste hidden"></div>
+      </section>
+
+      <main class="list-section">
+        <div class="list-header">
+          <h2>På listen (<span id="antal-var">0</span>)</h2>
+          <button id="ryd-btn" class="btn-ryd" type="button">Ryd købte</button>
         </div>
-        <button type="submit" class="btn-add">Tilføj</button>
-      </form>
-      <div id="tilbud-forslag" class="forslag-liste hidden"></div>
+        <ul id="indkoebsliste" class="indkoebsliste"></ul>
+      </main>
+    </div>
+
+    <section id="tilbuds-info-view" class="side-visning hidden" hidden>
+      <div class="side-kort">
+        <h2>Tilbuds info</h2>
+        <p class="side-placeholder">Her kommer overblik over ugens tilbud og aviser.</p>
+      </div>
     </section>
 
-    <main class="list-section">
-      <div class="list-header">
-        <h2>På listen (<span id="antal-var">0</span>)</h2>
-        <button id="ryd-btn" class="btn-ryd" type="button">Ryd købte</button>
+    <section id="indstillinger-view" class="side-visning hidden" hidden>
+      <div class="side-kort">
+        <div class="side-kort-header">
+          <h2>Indstillinger</h2>
+          <span class="version-pill">v2</span>
+        </div>
+        <p class="side-placeholder">Indstillinger til appen kommer snart.</p>
       </div>
-      <ul id="indkoebsliste" class="indkoebsliste"></ul>
-    </main>
+    </section>
   </div>
 
-  <script src="standardvarer.js"></script>
-  <script src="app.js"></script>
+  <script src="standardvarer.js?v=2.2"></script>
+  <script src="app.js?v=2.3"></script>
 </body>
 </html>
