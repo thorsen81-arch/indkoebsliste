@@ -8,6 +8,11 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const TILBUD_TABEL = "ugens_tilbud_v2";
 const LISTE_TABEL = "indkoebsliste_v2";
 
+// Flere lister (gemmes i localStorage + synkroniseres med liste_navn i Supabase)
+const STANDARD_LISTER = ["Liste 1", "Liste 2", "Liste 3"];
+const STORAGE_LISTER_KEY = "indkoebsliste_v2_lister";
+const STORAGE_AKTIV_LISTE_KEY = "indkoebsliste_v2_aktiv_liste";
+
 // Fast rækkefølge for butikker og butiksgange (jf. PDD.md)
 const BUTIK_RAEKKFOELGE = [
   "REMA 1000",
@@ -119,7 +124,12 @@ const GANG_KEYWORDS = [
 ];
 
 let alleTilbud = [];
-let indkoebsliste = [];
+let alleListeVarer = [];
+let mineLister = hentGemteLister();
+let aktivListe = hentSidstValgteListe();
+let aktivVisning = "liste"; // "liste" | "tilbuds-info" | "indstillinger"
+let omdoebListeNavn = null;
+let sletBekraeftListe = null;
 let redigerNoteId = null;
 let fritekstAntal = 1;
 
@@ -135,6 +145,398 @@ const listeEl = document.getElementById("indkoebsliste");
 const antalVarEl = document.getElementById("antal-var");
 const rydBtn = document.getElementById("ryd-btn");
 const statusBadge = document.getElementById("status-badge");
+
+// Rullemenu & sidevisninger
+const menuTriggerBtn = document.getElementById("menu-trigger");
+const menuTitelEl = document.getElementById("menu-titel");
+const appMenuEl = document.getElementById("app-menu");
+const menuListerEl = document.getElementById("menu-lister");
+const nyListeBtn = document.getElementById("ny-liste-btn");
+const nyListeForm = document.getElementById("ny-liste-form");
+const nyListeInput = document.getElementById("ny-liste-input");
+const menuFasteBtns = document.querySelectorAll(".menu-fast-punkt");
+const listeViewEl = document.getElementById("liste-view");
+const tilbudsInfoViewEl = document.getElementById("tilbuds-info-view");
+const indstillingerViewEl = document.getElementById("indstillinger-view");
+
+function hentGemteLister() {
+  try {
+    const raw = localStorage.getItem(STORAGE_LISTER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.filter((s) => typeof s === "string" && s.trim().length > 0);
+      }
+    }
+  } catch (e) {
+    console.warn("Kunne ikke læse gemte lister fra localStorage:", e);
+  }
+  return [...STANDARD_LISTER];
+}
+
+function gemLister() {
+  try {
+    localStorage.setItem(STORAGE_LISTER_KEY, JSON.stringify(mineLister));
+  } catch (e) {
+    console.warn("Kunne ikke gemme lister i localStorage:", e);
+  }
+}
+
+function hentSidstValgteListe() {
+  try {
+    const gemt = localStorage.getItem(STORAGE_AKTIV_LISTE_KEY);
+    if (gemt && mineLister.includes(gemt)) {
+      return gemt;
+    }
+  } catch (e) {
+    console.warn("Kunne ikke læse aktiv liste fra localStorage:", e);
+  }
+  return mineLister[0] || "Liste 1";
+}
+
+function gemAktivListe(listeNavn) {
+  try {
+    localStorage.setItem(STORAGE_AKTIV_LISTE_KEY, listeNavn);
+  } catch (e) {
+    console.warn("Kunne ikke gemme aktiv liste i localStorage:", e);
+  }
+}
+
+function getVarerForListe(listeNavn) {
+  return alleListeVarer.filter((v) => (v.liste_navn || "Liste 1") === listeNavn);
+}
+
+function synkroniserListerFraData() {
+  let aendret = false;
+  for (const item of alleListeVarer) {
+    const navn = (item.liste_navn || "Liste 1").trim();
+    if (navn && !mineLister.includes(navn)) {
+      mineLister.push(navn);
+      aendret = true;
+    }
+  }
+  if (aendret) {
+    gemLister();
+  }
+}
+
+function lukMenu() {
+  if (!appMenuEl || !menuTriggerBtn) return;
+  omdoebListeNavn = null;
+  sletBekraeftListe = null;
+  appMenuEl.classList.add("hidden");
+  appMenuEl.hidden = true;
+  menuTriggerBtn.setAttribute("aria-expanded", "false");
+  if (nyListeForm && nyListeBtn) {
+    nyListeForm.classList.add("hidden");
+    nyListeForm.hidden = true;
+    nyListeBtn.classList.remove("hidden");
+    nyListeBtn.hidden = false;
+    if (nyListeInput) nyListeInput.value = "";
+  }
+}
+
+function aabnMenu() {
+  if (!appMenuEl || !menuTriggerBtn) return;
+  tegnMenu();
+  appMenuEl.classList.remove("hidden");
+  appMenuEl.hidden = false;
+  menuTriggerBtn.setAttribute("aria-expanded", "true");
+}
+
+function opdaterVisning() {
+  const visListe = aktivVisning === "liste";
+  const visTilbud = aktivVisning === "tilbuds-info";
+  const visIndst = aktivVisning === "indstillinger";
+
+  if (listeViewEl) {
+    listeViewEl.classList.toggle("hidden", !visListe);
+    listeViewEl.hidden = !visListe;
+  }
+  if (tilbudsInfoViewEl) {
+    tilbudsInfoViewEl.classList.toggle("hidden", !visTilbud);
+    tilbudsInfoViewEl.hidden = !visTilbud;
+  }
+  if (indstillingerViewEl) {
+    indstillingerViewEl.classList.toggle("hidden", !visIndst);
+    indstillingerViewEl.hidden = !visIndst;
+  }
+
+  if (menuTitelEl) {
+    if (aktivVisning === "tilbuds-info") {
+      menuTitelEl.textContent = "Tilbuds info";
+    } else if (aktivVisning === "indstillinger") {
+      menuTitelEl.textContent = "Indstillinger";
+    } else {
+      menuTitelEl.textContent = aktivListe;
+    }
+  }
+
+  for (const btn of menuFasteBtns) {
+    btn.classList.toggle("aktiv", btn.dataset.view === aktivVisning);
+  }
+}
+
+function tegnMenu() {
+  if (!menuListerEl) return;
+  menuListerEl.innerHTML = "";
+
+  for (const listeNavn of mineLister) {
+    const varer = getVarerForListe(listeNavn);
+    const ukobte = varer.filter((v) => !v.koebt).length;
+
+    // Inline omdøbning
+    if (omdoebListeNavn === listeNavn) {
+      const form = document.createElement("form");
+      form.className = "menu-omdoeb-form";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "menu-omdoeb-input";
+      input.maxLength = 40;
+      input.value = listeNavn;
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          omdoebListeNavn = null;
+          tegnMenu();
+        }
+      });
+
+      const gemBtn = document.createElement("button");
+      gemBtn.type = "submit";
+      gemBtn.className = "menu-omdoeb-gem-btn";
+      gemBtn.textContent = "Gem";
+
+      const fortrydBtn = document.createElement("button");
+      fortrydBtn.type = "button";
+      fortrydBtn.className = "menu-slet-btn";
+      fortrydBtn.textContent = "×";
+      fortrydBtn.setAttribute("aria-label", "Annullér omdøbning");
+      fortrydBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        omdoebListeNavn = null;
+        tegnMenu();
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await omdoebListe(listeNavn, input.value);
+      });
+
+      form.appendChild(input);
+      form.appendChild(gemBtn);
+      form.appendChild(fortrydBtn);
+      menuListerEl.appendChild(form);
+
+      requestAnimationFrame(() => {
+        input.focus();
+        input.select();
+      });
+      continue;
+    }
+
+    // Inline bekræftelse af sletning
+    if (sletBekraeftListe === listeNavn) {
+      const boks = document.createElement("div");
+      boks.className = "menu-slet-bekraeft";
+
+      const antal = varer.length;
+      const tekst = document.createElement("div");
+      tekst.className = "menu-slet-tekst";
+      tekst.textContent =
+        antal > 0
+          ? `Slet '${listeNavn}' og ${antal} ${antal === 1 ? "vare" : "varer"}?`
+          : `Slet '${listeNavn}'?`;
+
+      const handlinger = document.createElement("div");
+      handlinger.className = "menu-slet-handlinger";
+
+      const sletNuBtn = document.createElement("button");
+      sletNuBtn.type = "button";
+      sletNuBtn.className = "menu-bekraeft-slet-btn";
+      sletNuBtn.textContent = "Slet";
+      sletNuBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await udfoerSletListe(listeNavn);
+      });
+
+      const fortrydBtn = document.createElement("button");
+      fortrydBtn.type = "button";
+      fortrydBtn.className = "menu-fortryd-btn";
+      fortrydBtn.textContent = "Fortryd";
+      fortrydBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        sletBekraeftListe = null;
+        tegnMenu();
+      });
+
+      handlinger.appendChild(sletNuBtn);
+      handlinger.appendChild(fortrydBtn);
+      boks.appendChild(tekst);
+      boks.appendChild(handlinger);
+      menuListerEl.appendChild(boks);
+      continue;
+    }
+
+    const raekke = document.createElement("div");
+    raekke.className = "menu-liste-raekke";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `menu-punkt ${aktivVisning === "liste" && aktivListe === listeNavn ? "aktiv" : ""}`;
+    btn.innerHTML = `
+      <span class="menu-liste-navn">${escapeHtml(listeNavn)}</span>
+      <span class="menu-liste-antal">(${ukobte})</span>
+    `;
+    btn.addEventListener("click", () => {
+      aktivListe = listeNavn;
+      aktivVisning = "liste";
+      redigerNoteId = null;
+      gemAktivListe(aktivListe);
+      opdaterVisning();
+      tegnListe();
+      lukMenu();
+    });
+
+    raekke.appendChild(btn);
+
+    const omdoebBtn = document.createElement("button");
+    omdoebBtn.type = "button";
+    omdoebBtn.className = "menu-omdoeb-btn";
+    omdoebBtn.textContent = "✎";
+    omdoebBtn.setAttribute("aria-label", `Omdøb ${listeNavn}`);
+    omdoebBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sletBekraeftListe = null;
+      omdoebListeNavn = listeNavn;
+      tegnMenu();
+    });
+    raekke.appendChild(omdoebBtn);
+
+    if (mineLister.length > 1) {
+      const sletBtn = document.createElement("button");
+      sletBtn.type = "button";
+      sletBtn.className = "menu-slet-btn";
+      sletBtn.textContent = "×";
+      sletBtn.setAttribute("aria-label", `Slet ${listeNavn}`);
+      sletBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        omdoebListeNavn = null;
+        sletBekraeftListe = listeNavn;
+        tegnMenu();
+      });
+      raekke.appendChild(sletBtn);
+    }
+
+    menuListerEl.appendChild(raekke);
+  }
+
+  for (const btn of menuFasteBtns) {
+    btn.classList.toggle("aktiv", btn.dataset.view === aktivVisning);
+  }
+}
+
+async function omdoebListe(gammeltNavn, nytNavnRaat) {
+  const nytNavn = (nytNavnRaat || "").trim();
+  if (!nytNavn || nytNavn === gammeltNavn) {
+    omdoebListeNavn = null;
+    tegnMenu();
+    return;
+  }
+
+  // Undgå kollision med en anden eksisterende liste
+  const kollision = mineLister.some(
+    (l) => l !== gammeltNavn && l.toLowerCase() === nytNavn.toLowerCase()
+  );
+  if (kollision) {
+    omdoebListeNavn = null;
+    tegnMenu();
+    return;
+  }
+
+  // Opdatér alle varer i Supabase fra det gamle til det nye listenavn
+  const harVarer = getVarerForListe(gammeltNavn).length > 0;
+  if (harVarer) {
+    const { error } = await supabaseClient
+      .from(LISTE_TABEL)
+      .update({ liste_navn: nytNavn })
+      .eq("liste_navn", gammeltNavn);
+    if (error) {
+      console.error("Fejl ved omdøbning af liste i Supabase:", error);
+      return;
+    }
+    for (const v of alleListeVarer) {
+      if ((v.liste_navn || "Liste 1") === gammeltNavn) {
+        v.liste_navn = nytNavn;
+      }
+    }
+  }
+
+  mineLister = mineLister.map((l) => (l === gammeltNavn ? nytNavn : l));
+  gemLister();
+
+  if (aktivListe === gammeltNavn) {
+    aktivListe = nytNavn;
+    gemAktivListe(aktivListe);
+  }
+
+  omdoebListeNavn = null;
+  opdaterVisning();
+  tegnListe();
+  tegnMenu();
+}
+
+async function opretNyListe(navn) {
+  const ren = (navn || "").trim();
+  if (!ren) return;
+
+  const eksisterende = mineLister.find((l) => l.toLowerCase() === ren.toLowerCase());
+  if (eksisterende) {
+    aktivListe = eksisterende;
+  } else {
+    mineLister.push(ren);
+    gemLister();
+    aktivListe = ren;
+  }
+
+  aktivVisning = "liste";
+  redigerNoteId = null;
+  gemAktivListe(aktivListe);
+  opdaterVisning();
+  tegnListe();
+  lukMenu();
+}
+
+async function udfoerSletListe(listeNavn) {
+  if (mineLister.length <= 1) return;
+  const antalVarer = getVarerForListe(listeNavn).length;
+
+  if (antalVarer > 0) {
+    const { error } = await supabaseClient
+      .from(LISTE_TABEL)
+      .delete()
+      .eq("liste_navn", listeNavn);
+    if (error) {
+      console.error("Fejl ved sletning af varer på liste:", error);
+      return;
+    }
+    alleListeVarer = alleListeVarer.filter((v) => (v.liste_navn || "Liste 1") !== listeNavn);
+  }
+
+  mineLister = mineLister.filter((l) => l !== listeNavn);
+  gemLister();
+
+  if (aktivListe === listeNavn) {
+    aktivListe = mineLister[0] || "Liste 1";
+    gemAktivListe(aktivListe);
+  }
+
+  sletBekraeftListe = null;
+  opdaterVisning();
+  tegnListe();
+  tegnMenu();
+}
 
 function saetFritekstAntal(nytAntal) {
   fritekstAntal = Math.max(1, Number(nytAntal) || 1);
@@ -229,7 +631,7 @@ async function hentTilbud() {
       statusBadge.classList.add("ok");
     }
     // Gentegn listen, når tilbud/kategorier er indlæst
-    if (indkoebsliste.length > 0) {
+    if (alleListeVarer.length > 0) {
       tegnListe();
     }
   } else if (statusBadge) {
@@ -247,8 +649,12 @@ async function hentListe() {
     .order("created_at", { ascending: false });
 
   if (!error && data) {
-    indkoebsliste = data;
+    alleListeVarer = data;
+    synkroniserListerFraData();
     tegnListe();
+    if (appMenuEl && !appMenuEl.classList.contains("hidden")) {
+      tegnMenu();
+    }
   } else if (error) {
     console.error("Fejl ved hentning af indkøbsliste:", error);
   }
@@ -418,13 +824,14 @@ function bygVareKort(item) {
 }
 
 function tegnListe() {
+  const aktiveVarer = getVarerForListe(aktivListe);
   listeEl.innerHTML = "";
   if (antalVarEl) {
-    antalVarEl.textContent = indkoebsliste.length;
+    antalVarEl.textContent = aktiveVarer.length;
   }
 
-  if (indkoebsliste.length === 0) {
-    listeEl.innerHTML = `<li class="tom-tekst">Din indkøbsliste er tom.</li>`;
+  if (aktiveVarer.length === 0) {
+    listeEl.innerHTML = `<li class="tom-tekst">Din indkøbsliste (${escapeHtml(aktivListe)}) er tom.</li>`;
     return;
   }
 
@@ -434,7 +841,7 @@ function tegnListe() {
     grupper.set(butik, []);
   }
 
-  for (const item of indkoebsliste) {
+  for (const item of aktiveVarer) {
     const butikGruppe = normaliserButik(item.butik);
     grupper.get(butikGruppe).push({
       ...item,
@@ -714,9 +1121,10 @@ async function tilfoejVare(obj) {
   const navnLav = (obj.varenavn || "").trim().toLowerCase();
   const butik = obj.butik || "";
   const erTilbud = !!obj.er_tilbud;
+  const aktiveVarer = getVarerForListe(aktivListe);
 
-  // Undgå dubletter: hvis samme ukøbte vare (navn + butik + er_tilbud) allerede er på listen, læg antal oveni
-  const eksisterende = indkoebsliste.find(
+  // Undgå dubletter på den aktive liste: hvis samme ukøbte vare (navn + butik + er_tilbud) allerede er på listen, læg antal oveni
+  const eksisterende = aktiveVarer.find(
     (v) =>
       !v.koebt &&
       (v.varenavn || "").trim().toLowerCase() === navnLav &&
@@ -732,7 +1140,7 @@ async function tilfoejVare(obj) {
 
   const { error } = await supabaseClient
     .from(LISTE_TABEL)
-    .insert([{ ...obj, antal: tilfoejAntal }]);
+    .insert([{ ...obj, antal: tilfoejAntal, liste_navn: aktivListe }]);
   if (error) {
     console.error("Fejl ved tilføjelse af vare:", error);
   }
@@ -762,7 +1170,7 @@ async function toggleKoebt(id, koebt) {
 async function opdaterAntal(id, nytAntal) {
   const gyldigtAntal = Math.max(1, Number(nytAntal) || 1);
   // Optimistisk opdatering så - / + føles øjeblikkelig på mobilen
-  const lokal = indkoebsliste.find((v) => v.id === id);
+  const lokal = alleListeVarer.find((v) => v.id === id);
   if (lokal) {
     lokal.antal = gyldigtAntal;
     tegnListe();
@@ -780,7 +1188,7 @@ async function opdaterAntal(id, nytAntal) {
 
 async function opdaterNote(id, nyNote) {
   const renNote = (nyNote || "").trim() || null;
-  const lokal = indkoebsliste.find((v) => v.id === id);
+  const lokal = alleListeVarer.find((v) => v.id === id);
   if (lokal) {
     lokal.note = renNote;
     tegnListe();
@@ -800,7 +1208,8 @@ async function rydKoebte() {
   const { error } = await supabaseClient
     .from(LISTE_TABEL)
     .delete()
-    .eq("koebt", true);
+    .eq("koebt", true)
+    .eq("liste_navn", aktivListe);
   if (error) {
     console.error("Fejl ved rydning af købte varer:", error);
   }
@@ -858,6 +1267,50 @@ if (rydBtn) {
   rydBtn.addEventListener("click", rydKoebte);
 }
 
+// Hændelser for overskrifts-rullemenuen
+if (menuTriggerBtn) {
+  menuTriggerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (appMenuEl && appMenuEl.classList.contains("hidden")) {
+      aabnMenu();
+    } else {
+      lukMenu();
+    }
+  });
+}
+
+if (appMenuEl) {
+  appMenuEl.addEventListener("click", (e) => e.stopPropagation());
+}
+
+if (nyListeBtn && nyListeForm && nyListeInput) {
+  nyListeBtn.addEventListener("click", () => {
+    nyListeBtn.classList.add("hidden");
+    nyListeBtn.hidden = true;
+    nyListeForm.classList.remove("hidden");
+    nyListeForm.hidden = false;
+    nyListeInput.focus();
+  });
+
+  nyListeForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await opretNyListe(nyListeInput.value);
+  });
+}
+
+for (const btn of menuFasteBtns) {
+  btn.addEventListener("click", () => {
+    aktivVisning = btn.dataset.view;
+    opdaterVisning();
+    lukMenu();
+  });
+}
+
+document.addEventListener("click", () => lukMenu());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") lukMenu();
+});
+
 // Live-synkronisering mellem telefoner på indkoebsliste_v2
 supabaseClient
   .channel("indkoebsliste-v2-changes")
@@ -868,5 +1321,6 @@ supabaseClient
   )
   .subscribe();
 
+opdaterVisning();
 hentTilbud();
 hentListe();
